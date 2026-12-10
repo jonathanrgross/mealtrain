@@ -24,7 +24,16 @@
   .notice { background: #fff3cd; color: #5c4600; border-radius: 10px; padding: 10px 14px;
             margin-bottom: 16px; font-size: .9rem; }
   .month { margin: 24px 0 8px; font-size: 1.1rem; color: var(--muted); }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+  .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+  .weekdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px;
+              margin: 10px 0 6px; text-align: center; font-size: .75rem;
+              text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  .day { min-width: 0; overflow: hidden; }
+  @media (max-width: 520px) {
+    .day { padding: 6px; min-height: 72px; }
+    .day .num { font-size: 1.05rem; }
+    .day .who { font-size: .7rem; }
+  }
   .day { background: var(--card); border: 1px solid var(--border); border-radius: 10px;
          padding: 10px; min-height: 86px; text-align: left; font: inherit; color: inherit;
          cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
@@ -81,8 +90,8 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
 /* ============ SETTINGS: edit these ============ */
-const START_DATE = "";        // e.g. "2026-12-14". Leave "" to start today.
-const NUM_DAYS   = 28;        // how many days to show
+const START_DATE = "2026-12-11";;        // e.g. "2026-12-14". Leave "" to start today.
+const NUM_DAYS   = 14;        // how many days to show
 const SKIP_WEEKDAYS = [];     // e.g. [0, 6] to skip Sundays and Saturdays (0 = Sunday)
 
 // Paste your Firebase web config here (see setup steps). Leave apiKey "" to run in local demo mode.
@@ -176,8 +185,12 @@ function render() {
     const month = d.toLocaleString(undefined, { month: "long", year: "numeric" });
     if (month !== lastMonth) {
       const h = document.createElement("div"); h.className = "month"; h.textContent = month;
+      const wk = document.createElement("div"); wk.className = "weekdays";
+      ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].forEach((n) => {
+        const s = document.createElement("div"); s.textContent = n; wk.appendChild(s);
+      });
       grid = document.createElement("div"); grid.className = "grid";
-      cal.append(h, grid); lastMonth = month;
+      cal.append(h, wk, grid); lastMonth = month;
     }
     const key = iso(d);
     const entry = signups[key];
@@ -186,8 +199,8 @@ function render() {
 
     const b = document.createElement("button");
     b.className = "day" + (past ? " past" : "") + (entry ? " taken" : " open") + (mine ? " mine" : "");
-    b.innerHTML = `<span class="dow"></span><span class="num"></span><span class="who"></span>`;
-    b.querySelector(".dow").textContent = d.toLocaleString(undefined, { weekday: "short" });
+    b.style.gridColumn = d.getDay() + 1;
+    b.innerHTML = `<span class="num"></span><span class="who"></span>`;
     b.querySelector(".num").textContent = d.getDate();
     b.querySelector(".who").textContent = entry ? entry.name : (past ? "" : "Open");
     if (past || (entry && !mine)) b.disabled = true;
