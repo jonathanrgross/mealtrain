@@ -60,10 +60,12 @@
 
   <div class="intro" id="intro">
     <!-- EDIT THIS TEXT -->
+    <p>If you want to help Haley and Kat while Haley is recovering, the best way to do it is to send them dinner so its one less thing for them to worry about.</p>
     <p><strong>How it works:</strong> Pick an open date below and tap it. Enter your name (or choose to stay anonymous) and save. Your name will show on that date for everyone who visits.</p>
     <p>Changed your plans? Tap your date again and choose <em>Cancel my meal</em>.</p>
     <p>You don't need to make anything yourself or deliver it personally. The goal is to offload the cost and work of preparing dinner while Haley is recovering.</p>
     <p>The recommended time for meals to arrive is 6 pm.</p>
+    <p>Send enough food for Haley, Kat, and Sally.</p>
     <p>Dietary restrictions: NEEDS FILLED OUT</p>
   </div>
 
@@ -214,7 +216,7 @@ function openSignup(key, d) {
     const name = anon ? "Anonymous" : $("nameInput").value.trim();
     if (!name) { $("err").textContent = "Please enter a name or choose anonymous."; return; }
     $("saveBtn").disabled = true;
-    try { await backend.claim(key, name); closeModal(); }
+    try { await backend.claim(key, name); showConfirmed(key, d); }
     catch (e) { $("err").textContent = e.message; $("saveBtn").disabled = false; }
   };
   $("overlay").classList.add("show");
@@ -225,16 +227,78 @@ function openCancel(key, d) {
   $("modal").innerHTML = `
     <h2></h2>
     <p>You're signed up for this date as <strong id="who"></strong>.</p>
+    <div id="calRow" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"></div>
     <div class="err" id="err"></div>
     <div class="row"><button class="btn" id="keepBtn">Keep it</button><button class="btn danger" id="delBtn">Cancel my meal</button></div>`;
   $("modal").querySelector("h2").textContent = prettyDate(d);
   $("who").textContent = signups[key].name;
+  addCalendarUI(key);
   $("keepBtn").onclick = closeModal;
   $("delBtn").onclick = async () => {
     try { await backend.release(key); closeModal(); }
     catch (e) { $("err").textContent = e.message; }
   };
   $("overlay").classList.add("show");
+}
+
+/* ---------- calendar ---------- */
+const EVENT_TITLE = "Order dinner for Holabirds";
+const EVENT_HOUR = 17;     // 5 pm
+const EVENT_MINUTES = 30;  // length of the calendar event
+
+function calStamp(key, addMin) {
+  const [y, m, d] = key.split("-");
+  const t = EVENT_HOUR * 60 + addMin;
+  const hh = String(Math.floor(t / 60)).padStart(2, "0");
+  const mm = String(t % 60).padStart(2, "0");
+  return `${y}${m}${d}T${hh}${mm}00`;
+}
+function openGoogleCal(key) {
+  const p = new URLSearchParams({
+    action: "TEMPLATE",
+    text: EVENT_TITLE,
+    dates: `${calStamp(key, 0)}/${calStamp(key, EVENT_MINUTES)}`,
+    details: "Meals should arrive around 6 pm."
+  });
+  window.open("https://calendar.google.com/calendar/render?" + p, "_blank", "noopener");
+}
+function downloadIcs(key) {
+  const stamp = new Date().toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
+  const ics = [
+    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Meal Train//EN",
+    "BEGIN:VEVENT",
+    `UID:${key}@mealtrain`,
+    `DTSTAMP:${stamp}`,
+    `DTSTART:${calStamp(key, 0)}`,
+    `DTEND:${calStamp(key, EVENT_MINUTES)}`,
+    `SUMMARY:${EVENT_TITLE}`,
+    "DESCRIPTION:Meals should arrive around 6 pm.",
+    "BEGIN:VALARM", "TRIGGER:PT0M", "ACTION:DISPLAY", `DESCRIPTION:${EVENT_TITLE}`, "END:VALARM",
+    "END:VEVENT", "END:VCALENDAR"
+  ].join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar" }));
+  a.download = "meal-train.ics";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function addCalendarUI(key) {
+  const row = $("calRow");
+  const g = document.createElement("button");
+  g.className = "btn"; g.textContent = "Google Calendar"; g.onclick = () => openGoogleCal(key);
+  const i = document.createElement("button");
+  i.className = "btn"; i.textContent = "Apple / Outlook (.ics)"; i.onclick = () => downloadIcs(key);
+  row.append(g, i);
+}
+function showConfirmed(key, d) {
+  $("modal").innerHTML = `
+    <h2>You're signed up!</h2>
+    <p></p>
+    <div id="calRow" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"></div>
+    <div class="row"><button class="btn primary" id="doneBtn">Done</button></div>`;
+  $("modal").querySelector("p").textContent = "Thank you! Want a reminder for " + prettyDate(d) + " at 5 pm?";
+  addCalendarUI(key);
+  $("doneBtn").onclick = closeModal;
 }
 
 backend.subscribe((data) => { signups = data; render(); });
